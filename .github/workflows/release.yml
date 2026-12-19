@@ -1,0 +1,91 @@
+# 앱 배포: 저장소에 v로 시작하는 태그(예: v1.0.0)를 올리면 Windows에서 StockAI.exe와 설치 프로그램
+# StockAI-Setup.exe를 만들고, 깨끗한 러너에 실제로 설치·실행해 본 뒤 Releases에 올립니다.
+# README의 다운로드 버튼은 항상 최신 릴리스의 StockAI-Setup.exe를 가리킵니다.
+# 수동 실행(workflow_dispatch)은 릴리스 없이 빌드·설치 시험만 하고 결과 파일을 Artifacts에 남깁니다.
+# (Windows 러너는 비공개 저장소에서 분당 2배로 계산됩니다. 공개 저장소는 무료. 약 8~12분)
+name: release-exe
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"          # 한국어 출력: 러너 콘솔 기본 cp1252
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e ".[app,build]"
+      - name: Build StockAI.exe
+        run: python scripts/build_exe.py
+      - name: Build installer (StockAI-Setup.exe)
+        shell: pwsh
+        run: |
+          $ver = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME.TrimStart("v") } else { "0.0.0" }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DMyAppVersion=$ver" installer\StockAI.iss
+          if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
+          Get-Item dist\StockAI-Setup.exe | Format-List Name, Length
+      - name: Install, start and uninstall on this clean machine
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "StockAI-installed"
+          Start-Process dist\StockAI-Setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$dir" -Wait
+          if (-not (Test-Path "$dir\StockAI.exe")) { throw "StockAI.exe was not installed" }
+          $app = Start-Process "$dir\StockAI.exe" -ArgumentList "--serve-only", "--port", "8799" -WorkingDirectory $dir -PassThru
+          $ok = $false
+          foreach ($i in 1..60) {
+            Start-Sleep 2
+            try { $ok = (Invoke-WebRequest http://127.0.0.1:8799/ -UseBasicParsing -TimeoutSec 5).Content -match "StockAI" } catch {}
+            if ($ok) { break }
+          }
+          if ($ok) {
+            $u = Invoke-RestMethod http://127.0.0.1:8799/api/universe -TimeoutSec 60
+            Write-Host "app answered: $($u.stocks.Count) stocks listed"
+          }
+          Get-Process StockAI -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "installed app did not start" }
+          if (-not (Test-Path "$env:USERPROFILE\StockAI\config.toml")) { throw "first run did not create %USERPROFILE%\StockAI" }
+          Start-Sleep 2
+          Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait
+          Start-Sleep 3
+          if (Test-Path "$dir\StockAI.exe") { throw "uninstall left StockAI.exe" }
+          Write-Host "install / start / uninstall OK"
+      - name: Keep the files (manual run)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockAI-windows
+          path: |
+            dist/StockAI-Setup.exe
+            dist/StockAI.exe
+          retention-days: 3
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          notes="Windows 10/11용 StockAI.
+
+          - **StockAI-Setup.exe**: 설치 프로그램 (권장). 관리자 권한 없이 설치되고 시작 메뉴·바탕화면에 바로가기가 생깁니다.
+          - **StockAI.exe**: 설치 없이 바로 실행하는 단일 파일.
+
+          서명되지 않은 프로그램이라 처음 실행할 때 Windows가 'PC 보호' 창을 띄울 수 있습니다: **추가 정보 → 실행**.
+          처음 실행하면 오른쪽 위 **데이터 새로고침**으로 시세를 받습니다 (S&P 500 전체 첫 수집 약 10분).
+          연구·모의매매용이며 수익을 보장하지 않습니다."
+          gh release create "$GITHUB_REF_NAME" dist/StockAI-Setup.exe dist/StockAI.exe \
+            --title "StockAI $GITHUB_REF_NAME" --notes "$notes" \
+          || gh release upload "$GITHUB_REF_NAME" dist/StockAI-Setup.exe dist/StockAI.exe --clobber

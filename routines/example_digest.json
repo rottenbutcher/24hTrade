@@ -1,0 +1,60 @@
+{
+  "date": "2026-01-05",
+  "session": "am",
+  "generated_at": "2026-01-05T07:05:00+09:00",
+  "headline_summary": "형식 예시입니다. 실제 뉴스가 아닙니다.",
+  "regime": "neutral",
+  "risk_off_prob": 0.35,
+  "confidence": 0.5,
+  "factors": {
+    "us_rates": {
+      "outlook": 0.3,
+      "confidence": 0.5,
+      "sensitivity": 0.2,
+      "rationale": "예시: 물가 지표 발표를 앞두고 금리 상승 압력"
+    },
+    "semis": {
+      "outlook": 0.4,
+      "confidence": 0.6,
+      "sensitivity": 0.3,
+      "rationale": "예시: AI 서버 수요 관련 보도"
+    },
+    "dollar": {
+      "outlook": -0.2,
+      "confidence": 0.4,
+      "sensitivity": 0.0,
+      "rationale": "예시: 달러 약세"
+    }
+  },
+  "tickers": {
+    "NVDA": {
+      "sentiment": 0.3,
+      "confidence": 0.5,
+      "note": "예시: 실적 발표 예정"
+    }
+  },
+  "events_next_48h": [
+    {
+      "time": "01-06 22:30 KST",
+      "event": "예시: 미국 지표 발표",
+      "importance": "high"
+    }
+  ],
+  "sources": [
+    {
+      "title": "예시 출처 1",
+      "url": "https://example.com/1",
+      "publisher": "example"
+    },
+    {
+      "title": "예시 출처 2",
+      "url": "https://example.com/2",
+      "publisher": "example"
+    },
+    {
+      "title": "예시 출처 3",
+      "url": "https://example.com/3",
+      "publisher": "example"
+    }
+  ]
+}

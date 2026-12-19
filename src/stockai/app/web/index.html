@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockAI 미국 주식 흐름 뷰어</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="viz-root">
+<header class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true"></span>StockAI <small>미국 주식 흐름 뷰어</small></div>
+  <div class="asof" id="asof">데이터 불러오는 중…</div>
+  <div class="spacer"></div>
+  <button id="acct-pill" class="acct-pill" hidden title="내 계좌 보기"></button>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+  <button id="btn-sync" title="클라우드(GitHub)에서 신호·계수·뉴스 요약을 내려받습니다 (git pull)">클라우드 동기화</button>
+  <button id="btn-refresh" class="primary" title="Yahoo·FRED에서 최신 시세와 거시 데이터를 받습니다">데이터 새로고침</button>
+</header>
+
+<main class="layout">
+  <aside class="sidebar" aria-label="종목 목록">
+    <input id="search" type="search" placeholder="종목·지표 검색 (예: 애플, NVDA, 금리)" autocomplete="off">
+    <div id="add-row" class="add-row" hidden></div>
+    <div class="list-title" id="hold-title" hidden>보유 종목</div>
+    <ul id="hold-list" class="list" role="listbox" aria-label="보유 종목"></ul>
+    <div class="list-title">관심 종목 ★</div>
+    <ul id="watch-list" class="list" role="listbox" aria-label="관심 종목"></ul>
+    <div class="note" id="watch-empty" style="margin:2px 8px 0">차트 제목 옆 ☆를 누르면 여기에 모입니다.</div>
+    <button class="list-title fold" data-fold="market-list" aria-expanded="true">지수 · 환율 · 금리 · 원자재</button>
+    <ul id="market-list" class="list" role="listbox" aria-label="시장 지표"></ul>
+    <button class="list-title fold" data-fold="macro-list" aria-expanded="true">미국 거시 지표 (FRED)</button>
+    <ul id="macro-list" class="list" role="listbox" aria-label="미국 거시 지표"></ul>
+    <button class="list-title fold" data-fold="stock-list" aria-expanded="true">S&amp;P 500 · 추가 종목 · ETF <span id="stock-count" class="muted"></span> <span id="sig-date" class="muted"></span></button>
+    <ul id="stock-list" class="list" role="listbox" aria-label="전체 종목"></ul>
+  </aside>
+
+  <section class="center">
+    <div class="chart-head">
+      <div class="title-box">
+        <h1><span id="title">—</span> <button id="star" class="star" aria-pressed="false" title="관심 종목에 추가·해제">☆</button></h1>
+        <div id="subtitle" class="muted"></div>
+        <div id="my-pos" class="my-pos" hidden></div>
+      </div>
+      <div class="price-box">
+        <div id="last-price" class="last-price">—</div>
+        <div id="last-change" class="last-change"></div>
+        <div id="live-tag" class="live-tag" hidden></div>
+      </div>
+      <div id="signal-box" class="signal-box" hidden></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="seg" id="ranges" role="group" aria-label="기간">
+        <button data-range="1D" data-tip="오늘(최근 거래일) 1분봉 · 장전·장후 포함 · 미국 동부시간">1일</button><button data-range="1M">1개월</button><button data-range="3M">3개월</button><button data-range="6M">6개월</button>
+        <button data-range="1Y" class="on">1년</button><button data-range="3Y">3년</button><button data-range="5Y">5년</button>
+        <button data-range="ALL">전체</button>
+      </div>
+      <div class="seg" id="toggles" role="group" aria-label="표시 항목">
+        <button data-toggle="ma5" class="on"><i class="key" style="--c:var(--series-2)"></i>MA5</button>
+        <button data-toggle="ma20" class="on"><i class="key" style="--c:var(--series-3)"></i>MA20</button>
+        <button data-toggle="ma60" class="on"><i class="key" style="--c:var(--series-4)"></i>MA60</button>
+        <button data-toggle="ma120"><i class="key" style="--c:var(--series-7)"></i>MA120</button>
+        <button data-toggle="volume" class="on">거래량</button>
+        <button data-toggle="trades" class="on" title="실계좌 체결(실)과 모의계좌 매매(모)를 차트에 표시">매매 표시</button>
+        <button data-toggle="relative" id="rel-btn">지수 대비</button>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div id="chart-wrap" class="chart-wrap">
+      <div id="chart" class="chart"></div>
+      <div id="chart-empty" class="empty" hidden>
+        <p>저장된 시세가 없습니다.</p>
+        <p class="muted">오른쪽 위 <b>데이터 새로고침</b>을 누르면 20년치 시세와 거시 데이터를 내려받습니다 (첫 실행 2~5분).</p>
+      </div>
+    </div>
+    <div class="pane-notes muted" id="pane-notes"></div>
+  </section>
+
+  <aside class="panel" aria-label="분석 패널">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="account" class="on">내 계좌</button>
+      <button role="tab" data-tab="market">시장</button>
+      <button role="tab" data-tab="coef">계수</button>
+      <button role="tab" data-tab="signal" title="오늘의 신호와 모의매매 성과">신호</button>
+      <button role="tab" data-tab="news">뉴스</button>
+    </nav>
+    <div class="tab-body" id="tab-account" role="tabpanel"></div>
+    <div class="tab-body" id="tab-market" role="tabpanel" hidden></div>
+    <div class="tab-body" id="tab-coef" role="tabpanel" hidden></div>
+    <div class="tab-body" id="tab-signal" role="tabpanel" hidden></div>
+    <div class="tab-body" id="tab-news" role="tabpanel" hidden></div>
+  </aside>
+</main>
+<div id="tooltip" class="tooltip" hidden></div>
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

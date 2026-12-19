@@ -1,0 +1,18 @@
+# 로컬 전용 (클라우드에서는 GitHub Actions 캐시에 보관)
+data/
+models/
+logs/
+.venv/
+dist/
+build/
+*.spec
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+notebooks/*.executed.ipynb
+outputs/reports/cv_predictions.csv.gz
+# 비밀값은 저장소에 절대 올리지 않습니다 (GitHub Actions secrets 사용)
+.env
+*.egg-info/
